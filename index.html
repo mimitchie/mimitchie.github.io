@@ -7,55 +7,143 @@
   <title>METEOR STRIKE</title>
 
   <style>
+    * {
+      box-sizing: border-box;
+    }
+
     body {
+      margin: 0;
       background: #20243b;
       color: white;
       font-family: sans-serif;
+      overflow: hidden;
+    }
+
+    .screen {
+      display: none;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      padding: 20px 15px;
       text-align: center;
-      padding: 25px 15px;
+      overflow: hidden;
+    }
+
+    .screen.active {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
     }
 
     h1 {
       color: #ffcf70;
+      font-size: 27px;
+      margin: 15px 0;
+    }
+
+    h2 {
+      font-size: 21px;
+      margin: 15px 0 5px;
+    }
+
+    .sub-text {
+      color: #cbd3e8;
+      font-size: 13px;
+    }
+
+    /* 隕石選択画面 */
+
+    #select-screen {
+      justify-content: center;
+      gap: 15px;
     }
 
     .meteor-list {
       display: flex;
       justify-content: center;
-      gap: 12px;
-      margin: 25px 0;
+      gap: 10px;
+      width: 100%;
+      margin: 20px 0;
     }
 
     .meteor {
       background: #353b58;
-      border: 3px solid transparent;
-      border-radius: 15px;
-      padding: 10px 5px;
-      width: 90px;
+      border: 2px solid #59617e;
+      border-radius: 18px;
       color: white;
+      width: 31%;
+      padding: 15px 5px;
       cursor: pointer;
     }
 
-    .meteor.selected {
-      border-color: #ffcf70;
+    .meteor:active {
       background: #505878;
+      border-color: #ffcf70;
     }
 
     .meteor-icon {
-      font-size: 35px;
+      font-size: 48px;
+      margin-bottom: 10px;
+    }
+
+    .meteor-name {
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    .meteor-description {
+      color: #cbd3e8;
+      font-size: 11px;
+      margin-top: 8px;
+    }
+
+    /* 日本地図画面 */
+
+    #map-screen {
+      gap: 5px;
+    }
+
+    .top-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .back-button {
+      background: #353b58;
+      border: none;
+      border-radius: 20px;
+      color: white;
+      padding: 10px 16px;
+      cursor: pointer;
+    }
+
+    .selected-label {
+      color: #ffcf70;
+      font-size: 13px;
+      font-weight: bold;
     }
 
     .map-area {
       background: #303750;
       border-radius: 20px;
-      padding: 15px;
+      padding: 10px;
+      width: 100%;
       max-width: 400px;
-      margin: 20px auto;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin: 5px auto;
     }
 
     .japan-map {
       width: 100%;
-      max-height: 480px;
+      height: 100%;
+      min-height: 0;
       cursor: crosshair;
     }
 
@@ -64,11 +152,6 @@
       stroke: #fff0c2;
       stroke-width: 2;
       stroke-linejoin: round;
-    }
-
-    .map-label {
-      color: #cbd3e8;
-      font-size: 13px;
     }
 
     .target {
@@ -85,181 +168,232 @@
       pointer-events: none;
     }
 
+    .damage-area {
+      fill: rgba(255, 91, 117, 0.25);
+      stroke: #ff5b75;
+      stroke-width: 2;
+      pointer-events: none;
+    }
+
+    .map-label {
+      color: #cbd3e8;
+      font-size: 12px;
+      margin: 5px;
+    }
+
     .launch-button {
       background: #ffcf70;
       border: none;
       border-radius: 25px;
-      padding: 16px 35px;
-      font-size: 18px;
+      padding: 15px 35px;
+      font-size: 17px;
       font-weight: bold;
-      cursor: pointer;
       color: #20243b;
-      margin: 15px;
+      cursor: pointer;
+      margin: 5px;
     }
 
     .launch-button:disabled {
       opacity: 0.4;
-      cursor: not-allowed;
     }
 
-.explosion {
-  position: absolute;
-  font-size: 45px;
-  pointer-events: none;
-  transform: translate(-50%, -50%);
-  animation: boom 0.65s ease-out forwards;
-}
+    #result {
+      font-size: 13px;
+      min-height: 20px;
+      margin: 5px;
+    }
 
-@keyframes boom {
-  0% {
-    opacity: 1;
-    scale: 0.3;
-  }
-  50% {
-    opacity: 1;
-    scale: 1.5;
-  }
-  100% {
-    opacity: 0;
-    scale: 2;
-  }
-}
-.damage-area {
-  fill: rgba(255, 91, 117, 0.25);
-  stroke: #ff5b75;
-  stroke-width: 2;
-  pointer-events: none;
-}
+    .explosion {
+      position: absolute;
+      font-size: 45px;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      animation: boom 0.65s ease-out forwards;
+    }
+
+    @keyframes boom {
+      0% { opacity: 1; scale: 0.3; }
+      50% { opacity: 1; scale: 1.5; }
+      100% { opacity: 0; scale: 2; }
+    }
   </style>
 </head>
 
 <body>
-  <h1>☄️ METEOR STRIKE ☄️</h1>
-  <p>隕石を選んでね！</p>
 
-  <div class="meteor-list">
-    <div class="meteor selected" onclick="selectMeteor(this, '小型隕石')">
-      <div class="meteor-icon">☄️</div>
-      <p>小型隕石</p>
+  <!-- 画面1：隕石選択 -->
+
+  <section id="select-screen" class="screen active">
+
+    <h1>☄️ METEOR STRIKE ☄️</h1>
+
+    <h2>隕石を選べ！</h2>
+    <p class="sub-text">使用する隕石をタップしてね</p>
+
+    <div class="meteor-list">
+
+      <button class="meteor" onclick="chooseMeteor('小型隕石')">
+        <div class="meteor-icon">☄️</div>
+        <div class="meteor-name">小型隕石</div>
+        <div class="meteor-description">被害範囲：小</div>
+      </button>
+
+      <button class="meteor" onclick="chooseMeteor('氷の隕石')">
+        <div class="meteor-icon">🧊</div>
+        <div class="meteor-name">氷の隕石</div>
+        <div class="meteor-description">被害範囲：中</div>
+      </button>
+
+      <button class="meteor" onclick="chooseMeteor('大型隕石')">
+        <div class="meteor-icon">🌋</div>
+        <div class="meteor-name">大型隕石</div>
+        <div class="meteor-description">被害範囲：大</div>
+      </button>
+
     </div>
 
-    <div class="meteor" onclick="selectMeteor(this, '氷の隕石')">
-      <div class="meteor-icon">🧊</div>
-      <p>氷の隕石</p>
+    <p class="sub-text">日本に隕石を落としてみよう！</p>
+
+  </section>
+
+
+  <!-- 画面2：日本地図 -->
+
+  <section id="map-screen" class="screen">
+
+    <div class="top-bar">
+      <button class="back-button" onclick="backToSelect()">
+        ← 戻る
+      </button>
+
+      <span id="selected-label" class="selected-label">
+        小型隕石
+      </span>
     </div>
 
-    <div class="meteor" onclick="selectMeteor(this, '大型隕石')">
-      <div class="meteor-icon">🌋</div>
-      <p>大型隕石</p>
+    <h2>日本を狙え！</h2>
+
+    <div class="map-area">
+
+      <svg class="japan-map" viewBox="0 0 320 460">
+
+        <!-- 北海道 -->
+        <path class="land"
+          d="M205 35 L230 20 L258 30 L275 55
+          L264 83 L245 92 L225 80 L208 90 L192 70 Z" />
+
+        <!-- 本州 -->
+        <path class="land"
+          d="M205 105 L224 112 L218 135
+          L202 153 L195 178 L177 198
+          L166 224 L148 244 L130 267
+          L116 290 L100 310 L88 305
+          L99 280 L110 260 L126 237
+          L140 215 L154 193 L166 170
+          L177 148 L185 125 Z" />
+
+        <!-- 四国 -->
+        <path class="land"
+          d="M115 310 L145 305 L157 316
+          L146 330 L119 330 L105 320 Z" />
+
+        <!-- 九州 -->
+        <path class="land"
+          d="M75 325 L95 330 L100 350
+          L90 375 L78 393 L63 385
+          L55 365 L60 343 Z" />
+
+        <!-- 沖縄 -->
+        <path class="land"
+          d="M35 425 L43 420 L47 427 L40 433 Z" />
+
+        <!-- 被害範囲 -->
+        <circle id="damage-area" class="damage-area"
+          cx="0" cy="0" r="0" style="display:none" />
+
+        <!-- 着弾マーク -->
+        <circle id="target-ring" class="target-ring"
+          cx="0" cy="0" r="12" style="display:none" />
+
+        <circle id="target" class="target"
+          cx="0" cy="0" r="5" style="display:none" />
+
+      </svg>
+
+      <p class="map-label">地図をタップして着弾地点を選んでね</p>
+
     </div>
-  </div>
 
-  <p id="message">小型隕石を選択中！</p>
+    <button id="launch-button" class="launch-button"
+      onclick="launchMeteor()" disabled>
+      隕石を発射する！
+    </button>
 
-  <div class="map-area">
-    <p>日本列島</p>
+    <p id="result">まずは着弾地点を選んでね！</p>
 
-    <svg class="japan-map" viewBox="0 0 320 460">
+  </section>
 
-      <!-- 北海道 -->
-      <path class="land"
-        d="M205 35 L230 20 L258 30 L275 55
-           L264 83 L245 92 L225 80 L208 90
-           L192 70 Z" />
-
-      <!-- 本州 -->
-      <path class="land"
-        d="M205 105 L224 112 L218 135
-           L202 153 L195 178 L177 198
-           L166 224 L148 244 L130 267
-           L116 290 L100 310 L88 305
-           L99 280 L110 260 L126 237
-           L140 215 L154 193 L166 170
-           L177 148 L185 125 Z" />
-
-      <!-- 四国 -->
-      <path class="land"
-        d="M115 310 L145 305 L157 316
-           L146 330 L119 330 L105 320 Z" />
-
-      <!-- 九州 -->
-      <path class="land"
-        d="M75 325 L95 330 L100 350
-           L90 375 L78 393 L63 385
-           L55 365 L60 343 Z" />
-
-      <!-- 沖縄 -->
-      <path class="land"
-        d="M35 425 L43 420 L47 427 L40 433 Z" />
-<!-- 被害範囲 -->
-<circle
-  id="damage-area"
-  class="damage-area"
-  cx="0"
-  cy="0"
-  r="0"
-  style="display:none"
-/>
-
-      <!-- 着弾地点 -->
-      <circle id="target-ring" class="target-ring"
-        cx="0" cy="0" r="12" style="display:none" />
-
-      <circle id="target" class="target"
-        cx="0" cy="0" r="5" style="display:none" />
-
-    </svg>
-
-    <p class="map-label">地図をクリックして着弾地点を選んでね！</p>
-  </div>
-
-  <button id="launch-button" class="launch-button"
-    onclick="launchMeteor()" disabled>
-    隕石を発射する！
-  </button>
-
-  <p id="result">まずは地図をクリックしてね！</p>
 
   <script>
+
     let selectedMeteor = '小型隕石';
     let targetPosition = null;
     let isLaunching = false;
-function getDamageRadius() {
-  if (selectedMeteor === '氷の隕石') {
-    return 25;
-  } else if (selectedMeteor === '大型隕石') {
-    return 40;
-  }
-  return 15;
-}
 
-    function selectMeteor(element, name) {
-      if (isLaunching) return;
+    // 画面切り替え
 
-      document.querySelectorAll('.meteor').forEach(meteor => {
-        meteor.classList.remove('selected');
+    function showScreen(screenId) {
+      document.querySelectorAll('.screen').forEach(screen => {
+        screen.classList.remove('active');
       });
 
-      element.classList.add('selected');
+      document.getElementById(screenId).classList.add('active');
+    }
+
+    // 隕石を選ぶ
+
+    function chooseMeteor(name) {
+      if (isLaunching) return;
+
       selectedMeteor = name;
 
-      document.getElementById('message').textContent =
-        name + 'を選択中！';
-    if (targetPosition) {
-  updateDamageArea();
-}
+      document.getElementById('selected-label').textContent =
+        name + ' 選択中';
+
+      showScreen('map-screen');
     }
-function updateDamageArea() {
-  if (!targetPosition) return;
 
-  const damageArea = document.getElementById('damage-area');
+    // 選択画面に戻る
 
-  damageArea.setAttribute('cx', targetPosition.x);
-  damageArea.setAttribute('cy', targetPosition.y);
-  damageArea.setAttribute('r', getDamageRadius());
+    function backToSelect() {
+      if (isLaunching) return;
 
-  damageArea.style.display = 'block';
-}
+      showScreen('select-screen');
+    }
+
+    // 被害範囲の大きさ
+
+    function getDamageRadius() {
+      if (selectedMeteor === '氷の隕石') return 25;
+      if (selectedMeteor === '大型隕石') return 40;
+      return 15;
+    }
+
+    // 被害範囲を更新
+
+    function updateDamageArea() {
+      if (!targetPosition) return;
+
+      const damageArea = document.getElementById('damage-area');
+
+      damageArea.setAttribute('cx', targetPosition.x);
+      damageArea.setAttribute('cy', targetPosition.y);
+      damageArea.setAttribute('r', getDamageRadius());
+
+      damageArea.style.display = 'block';
+    }
+
+    // 地図をクリック
 
     const map = document.querySelector('.japan-map');
 
@@ -279,8 +413,6 @@ function updateDamageArea() {
         y: position.y
       };
 
-      updateDamageArea();
-
       const target = document.getElementById('target');
       const ring = document.getElementById('target-ring');
 
@@ -293,18 +425,22 @@ function updateDamageArea() {
       target.style.display = 'block';
       ring.style.display = 'block';
 
+      updateDamageArea();
+
       document.getElementById('launch-button').disabled = false;
+
       document.getElementById('result').textContent =
         '着弾地点を決定！発射準備完了！';
     });
+
+    // 隕石を発射
 
     function launchMeteor() {
       if (!targetPosition || isLaunching) return;
 
       isLaunching = true;
 
-      const button = document.getElementById('launch-button');
-      button.disabled = true;
+      document.getElementById('launch-button').disabled = true;
 
       document.getElementById('result').textContent =
         selectedMeteor + 'を発射！！';
@@ -351,40 +487,35 @@ function updateDamageArea() {
       requestAnimationFrame(animate);
     }
 
-   function explode(x, y) {
-  const explosion = document.createElement('div');
-// 被害範囲の円を表示
-const damageArea = document.getElementById('damage-area');
+    // 爆発
 
-const radius = getDamageRadius();
+    function explode(x, y) {
+      const explosion = document.createElement('div');
 
-damageArea.setAttribute('cx', x);
-damageArea.setAttribute('cy', y);
-damageArea.setAttribute('r', radius);
-damageArea.style.display = 'block';
+      explosion.textContent = '💥';
+      explosion.className = 'explosion';
 
-  explosion.textContent = '💥';
-  explosion.className = 'explosion';
+      const mapRect = map.getBoundingClientRect();
 
-  const mapRect = map.getBoundingClientRect();
+      const screenX = mapRect.left + (x / 320) * mapRect.width;
+      const screenY = mapRect.top + (y / 460) * mapRect.height;
 
-  const screenX = mapRect.left + (x / 320) * mapRect.width;
-  const screenY = mapRect.top + (y / 460) * mapRect.height;
+      explosion.style.left = screenX + window.scrollX + 'px';
+      explosion.style.top = screenY + window.scrollY + 'px';
 
-  explosion.style.left = screenX + window.scrollX + 'px';
-  explosion.style.top = screenY + window.scrollY + 'px';
+      document.body.appendChild(explosion);
 
-  document.body.appendChild(explosion);
+      document.getElementById('result').textContent =
+        '着弾！！日本に大きな衝撃が走った！';
 
-  document.getElementById('result').textContent =
-    '着弾！！日本に大きな衝撃が走った！';
+      setTimeout(() => {
+        explosion.remove();
+        isLaunching = false;
+        document.getElementById('launch-button').disabled = false;
+      }, 700);
+    }
 
-  setTimeout(() => {
-    explosion.remove();
-    isLaunching = false;
-    document.getElementById('launch-button').disabled = false;
-  }, 700);
-}
   </script>
+
 </body>
 </html>
