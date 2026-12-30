@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>鯛かまファクトリー｜土台試作</title>
+<style>
+:root{color-scheme:light;--ink:#4b342a;--red:#963e36;--paper:#f6f0e5;--line:#d9cbb7}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{font-family:"Hiragino Sans","Yu Gothic",Meiryo,system-ui,sans-serif;color:var(--ink);background:#e6ded0}
+main{height:100dvh;max-width:620px;margin:auto;background:var(--paper);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 0 40px #594a3522}
+header{padding:20px 20px 15px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:clamp(21px,6vw,30px);font-weight:800;letter-spacing:.025em;margin:0;color:var(--red)}
+.tag{font-size:11px;border:1px solid #c8a991;color:#99684e;border-radius:3px;padding:4px 7px;white-space:nowrap}
+.subtitle{font-size:12px;color:#897763;margin:7px 0 0}
+.scene{position:relative;flex:1;min-height:0;margin:12px;border:1px solid #a9a9a1;border-radius:10px;overflow:hidden;background:#b5babd}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.scene-label{position:absolute;top:13px;left:13px;color:#34434b;font-size:12px;font-weight:600;background:#f2f4f3c9;border-radius:5px;padding:6px 9px;pointer-events:none;backdrop-filter:blur(8px)}
+.hint{position:absolute;bottom:13px;left:50%;transform:translateX(-50%);font-size:12px;white-space:nowrap;color:#34434b;background:#f5f6f3db;padding:7px 12px;border-radius:20px;pointer-events:none}
+footer{padding:4px 14px 16px}
+.tools{display:flex;gap:8px}
+button{font:inherit;font-size:13px;font-weight:600;color:var(--ink);flex:1;min-height:46px;border-radius:7px;border:1px solid #d3c1aa;background:#fffaf1;cursor:pointer;touch-action:manipulation}
+button:active{background:#e7d8c4}
+button.active{background:var(--red);border-color:var(--red);color:white}
+#status{font-size:11px;color:#8b7967;margin:9px 0 0;text-align:center}
+#error{position:absolute;inset:0;display:none;place-content:center;text-align:center;background:#e9e6de;padding:24px;line-height:1.7}
+@media (max-height:500px){header{padding:8px 15px}.subtitle{display:none}footer{padding:0 12px 7px}.scene{margin:6px 12px}button{min-height:36px}#status{margin:4px 0 0}}
+</style>
+</head>
+<body><main>
+<header><div class="brand"><h1>鯛かまファクトリー</h1><span class="tag">試作 7-1</span></div><p class="subtitle">白い鯛の土台</p></header>
+<section class="scene"><canvas id="view" aria-label="回転できる白い鯛かまぼこの3Dモデル"></canvas><span class="scene-label">ステンレス作業台</span><span class="hint">指でドラッグして角度を変更</span><div id="error"></div></section>
+<footer><div class="tools"><button data-view="top">真上</button><button data-view="angled" class="active">斜め上</button><button data-view="side">側面</button></div><p id="status">絵付け前の形状・質感確認用</p></footer>
+</main>
+<script>
+"use strict";
+const canvas=document.getElementById("view"), gl=canvas.getContext("webgl",{alpha:false,antialias:true,preserveDrawingBuffer:true});
+if(!gl){const e=document.getElementById("error");e.style.display="grid";e.textContent="3D表示に対応したブラウザで開いてください。";throw Error("WebGL unavailable");}
+const vs=`attribute vec3 aPosition,aNormal; uniform vec3 uRight,uUp,uDir; uniform vec2 uScale; varying vec3 vPos,vNormal; void main(){vPos=aPosition;vNormal=aNormal;vec3 p=aPosition-vec3(0,0,.28);gl_Position=vec4(dot(p,uRight)*uScale.x,dot(p,uUp)*uScale.y,-dot(p,uDir)*.085,1.);}`;
+const fs=`precision mediump float; varying vec3 vPos,vNormal; uniform vec3 uDir; uniform float uTable;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+void main(){
+vec3 n=normalize(vNormal), L=normalize(vec3(-.45,.62,1.0)), L2=normalize(vec3(.62,-.4,.7));
+if(uTable>.5){
+vec2 p=vPos.xy;
+float body=length((p-vec2(.45,-.04))/vec2(2.70,1.28));
+float tail=length((p-vec2(-2.52,0.))/vec2(.82,1.07));
+float sh=exp(-3.8*pow(max(0.,min(body,tail)-.65),2.))* .32;
+float core=1.-smoothstep(.72,1.09,min(body,tail));
+vec3 metal=vec3(.65,.69,.71);
+float sheen=.065*sin(p.y*.73+p.x*.21)+.06*exp(-pow((p.y-1.1)/2.5,2.));
+float grain=(hash(vec2(floor(p.x*6.),floor(p.y*240.)))-.5)*.027;
+float brushed=sin(p.y*280.)*.007;
+gl_FragColor=vec4((metal+sheen+grain+brushed)*(1.-sh-.14*core),1.);
+}else{
+float d=max(dot(n,L),0.), fill=max(dot(n,L2),0.);
+float spec=pow(max(dot(n,normalize(L+uDir)),0.),31.)*.105;
+float fres=pow(1.-max(dot(n,uDir),0.),3.)*.038;
+vec3 base=vec3(.985,.968,.917);
+float ao=smoothstep(.07,.40,vPos.z);
+vec3 color=base*(.53+.34*d+.13*fill)*(.91+.09*ao)+spec+fres;
+gl_FragColor=vec4(color,1.);
+}}`;
+function shader(t,s){let a=gl.createShader(t);gl.shaderSource(a,s);gl.compileShader(a);if(!gl.getShaderParameter(a,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(a));return a;}
+const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
+const loc={};for(const k of ["aPosition","aNormal"])loc[k]=gl.getAttribLocation(program,k);for(const k of ["uRight","uUp","uDir","uScale","uTable"])loc[k]=gl.getUniformLocation(program,k);
+const outline=[];
+function move(x,y){outline.push([x,y]);}
+function cubic(x1,y1,x2,y2,x3,y3,n=12){let [x,y]=outline.at(-1);for(let k=1;k<=n;k++){let t=k/n,u=1-t;outline.push([u*u*u*x+3*u*u*t*x1+3*u*t*t*x2+t*t*t*x3,u*u*u*y+3*u*u*t*y1+3*u*t*t*y2+t*t*t*y3]);}}
+move(-3.20,1.32);
+cubic(-3.36,1.38,-3.38,1.22,-3.22,.89);
+cubic(-3.08,.55,-2.86,.21,-2.83,.02);
+cubic(-2.86,-.24,-3.16,-.72,-3.29,-1.12);
+cubic(-3.39,-1.34,-3.23,-1.39,-3.03,-1.23);
+cubic(-2.58,-.94,-2.10,-.50,-1.79,-.42);
+cubic(-1.45,-.65,-1.06,-1.02,-.62,-1.18);
+cubic(-.51,-1.29,-.68,-1.49,-.44,-1.48);
+cubic(-.18,-1.45,.10,-1.37,.30,-1.27);
+cubic(1.03,-1.40,1.95,-1.10,2.53,-.66);
+cubic(2.76,-.49,2.93,-.32,3.10,-.19);
+cubic(3.24,-.10,3.23,.06,3.07,.13);
+cubic(3.22,.24,3.11,.38,2.96,.49);
+cubic(2.60,.97,1.92,1.31,1.22,1.35);
+cubic(.99,1.35,.88,1.48,.68,1.51);
+cubic(.54,1.56,.53,1.78,.39,1.67);
+cubic(.22,1.56,.13,1.73,-.04,1.63);
+cubic(-.15,1.55,-.19,1.66,-.36,1.54);
+cubic(-.57,1.43,-.77,1.40,-1.08,1.18);
+cubic(-1.40,.96,-1.61,.67,-1.83,.43);
+cubic(-2.29,.54,-2.81,1.12,-3.20,1.32);
+outline.pop();
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function smooth(a,b,x){let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
+function segDist2(x,y,a,b){let dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1),0,1);return (x-a[0]-t*dx)**2+(y-a[1]-t*dy)**2;}
+function signed(x,y){let inside=false,min=100;for(let i=0,j=outline.length-1;i<outline.length;j=i++){
+let a=outline[j],b=outline[i];if((a[1]>y)!=(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])inside=!inside;min=Math.min(min,segDist2(x,y,a,b));}return Math.sqrt(min)*(inside?1:-1);}
+let details=[];
+function ridge(points,amp,width){let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;for(const p of points){minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minY=Math.min(minY,p[1]);maxY=Math.max(maxY,p[1]);}let pad=width*3;details.push({points,amp,width,minX:minX-pad,maxX:maxX+pad,minY:minY-pad,maxY:maxY+pad});}
+function curve(a,b,c,amp,w){let p=[];for(let i=0;i<=10;i++){let t=i/10,u=1-t;p.push([a[0]*u*u+2*b[0]*u*t+c[0]*t*t,a[1]*u*u+2*b[1]*u*t+c[1]*t*t]);}ridge(p,amp,w);}
+// Staggered, overlapping scale impressions on the flank.
+for(let row=0;row<5;row++){let y=-.79+row*.39;
+for(let col=0;col<8;col++){let x=-1.46+col*.405+(row%2)*.195;
+if(x>1.23||signed(x,y)<.28|| (x>.15&&y<-.35&&x<.99))continue;
+let p=[];for(let j=0;j<=12;j++){let t=-Math.PI/2+Math.PI*j/12;p.push([x-.15*Math.cos(t),y+.194*Math.sin(t)]);}
+ridge(p,.064,.039);}}
+curve([1.40,.91],[.48,.10],[1.39,-.89],.095,.056);
+curve([1.51,.88],[.67,.10],[1.51,-.80],-.037,.036);
+// Raised pectoral fin, with rays running from its root.
+curve([1.12,-.19],[.58,-.64],[-.11,-.79],.078,.048);
+curve([-.11,-.79],[.58,-.15],[1.12,-.19],.060,.045);
+for(let i=0;i<3;i++)curve([.96,-.23],[.55,-.35-i*.08],[.09+i*.13,-.65-i*.025],.036,.033);
+// Tail rays, dorsal and lower fin fluting.
+for(let i=0;i<6;i++){let y=-1.03+i*.417;curve([-1.93,0],[-2.51,y*.48],[-3.04,y],.058,.042);}
+for(let i=0;i<5;i++){let x=-.83+i*.30;curve([x,.88],[x+.07,1.17],[x+.03,1.40+(i>1?.11:0)],.063,.04);}
+for(let i=0;i<3;i++)curve([-.48+i*.19,-1.03],[-.45+i*.19,-1.24],[-.42+i*.19,-1.39],.055,.032);
+curve([2.58,-.18],[2.85,-.31],[3.04,.08],-.065,.046);
+curve([2.59,-.24],[2.85,-.38],[3.00,-.11],.048,.039);
+// The eye is sculpted in white, not painted.
+function relief(x,y,d){
+let h=0;
+for(const r of details){if(x<r.minX||x>r.maxX||y<r.minY||y>r.maxY)continue;let m=100;for(let i=1;i<r.points.length;i++)m=Math.min(m,segDist2(x,y,r.points[i-1],r.points[i]));h+=r.amp*Math.exp(-m/(r.width*r.width));}
+let eye=Math.hypot(x-2.18,(y-.47)*1.02);
+h+=.085*Math.exp(-(((eye-.23)/.047)**2))+.105*Math.exp(-((eye/.118)**4))-.035*Math.exp(-(((eye-.15)/.032)**2));
+let cheek=Math.hypot((x-1.91)*.9,(y+.23)*1.2);h+=.034*Math.exp(-((cheek/.4)**2));
+return h*smooth(.015,.14,d);
+}
+function height(x,y,d){return .235+.230*Math.sqrt(Math.max(0,1-(1-clamp(d/.23,0,1))**2))+.115*smooth(.14,.85,d)+relief(x,y,d);}
+function surf(x,y,d){let z=height(x,y,d),e=.009;
+let dx=(height(x+e,y,signed(x+e,y))-height(x-e,y,signed(x-e,y)))/(2*e);
+let dy=(height(x,y+e,signed(x,y+e))-height(x,y-e,signed(x,y-e)))/(2*e);
+let mag=Math.hypot(dx,dy,1);
+return [x,y,z,-dx/mag,-dy/mag,1/mag];}
+const verts=[];
+function tri(a,b,c){verts.push(...a,...b,...c);}
+const nx=190,ny=95,grid=[],xmin=-3.48,xmax=3.36,ymin=-1.63,ymax=1.85;
+for(let j=0;j<=ny;j++){let row=[];for(let i=0;i<=nx;i++){let x=xmin+(xmax-xmin)*i/nx,y=ymin+(ymax-ymin)*j/ny,d=signed(x,y);row.push({x,y,d,z:height(x,y,d),v:null});}grid.push(row);}
+// Reuse adjacent sampled heights for smooth normals instead of re-evaluating the entire outline.
+for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
+let p=grid[j][i];if(p.d<0)continue;
+let l=grid[j][Math.max(0,i-1)],r=grid[j][Math.min(nx,i+1)],b=grid[Math.max(0,j-1)][i],t=grid[Math.min(ny,j+1)][i];
+let dx=(r.z-l.z)/(r.x-l.x||1),dy=(t.z-b.z)/(t.y-b.y||1),m=Math.hypot(dx,dy,1);
+p.v=[p.x,p.y,p.z,-dx/m,-dy/m,1/m];
+}
+function clipTri(a,b,c){let p=[a,b,c],q=[];for(let i=0;i<3;i++){let u=p[i],v=p[(i+1)%3];if(u.d>=0)q.push(u.v);if((u.d>=0)!=(v.d>=0)){let t=u.d/(u.d-v.d);let x=u.x+(v.x-u.x)*t,y=u.y+(v.y-u.y)*t;q.push(surf(x,y,0));}}for(let i=1;i+1<q.length;i++)tri(q[0],q[i],q[i+1]);}
+for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let a=grid[j][i],b=grid[j][i+1],c=grid[j+1][i+1],d=grid[j+1][i];clipTri(a,b,c);clipTri(a,c,d);}
+// Rounded lower edge and continuous side wall, following the real silhouette.
+function outward(i){let a=outline[(i+outline.length-1)%outline.length],b=outline[(i+1)%outline.length];let x=b[1]-a[1],y=a[0]-b[0],m=Math.hypot(x,y);return [x/m,y/m];}
+const bands=[[.235,0,1,0],[.14,0,1,0],[.075,.023,.88,-.48],[.035,.075,.48,-.88],[.024,.113,0,-1]];
+function side(i,k){let p=outline[i],n=outward(i),[z,r,h,v]=bands[k];return [p[0]-n[0]*r,p[1]-n[1]*r,z,n[0]*h,n[1]*h,v];}
+for(let i=0;i<outline.length;i++){let j=(i+1)%outline.length;for(let k=0;k<bands.length-1;k++){tri(side(i,k),side(i,k+1),side(j,k));tri(side(j,k),side(i,k+1),side(j,k+1));}}
+function mesh(arr){let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.STATIC_DRAW);return{b,n:arr.length/6};}
+const fish=mesh(verts);const table=mesh([-35,-35,0,0,0,1,35,-35,0,0,0,1,35,35,0,0,0,1,-35,-35,0,0,0,1,35,35,0,0,0,1,-35,35,0,0,0,1]);
+function drawMesh(m,table){gl.uniform1f(loc.uTable,table);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.enableVertexAttribArray(loc.aPosition);gl.enableVertexAttribArray(loc.aNormal);gl.vertexAttribPointer(loc.aPosition,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(loc.aNormal,3,gl.FLOAT,false,24,12);gl.drawArrays(gl.TRIANGLES,0,m.n);}
+let yaw=-.10,tilt=.40,targetYaw=yaw,targetTilt=tilt,raf=0,drag=null;
+function render(){raf=0;let r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2),w=Math.max(1,Math.round(r.width*dpr)),h=Math.max(1,Math.round(r.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}yaw+=(targetYaw-yaw)*.24;tilt+=(targetTilt-tilt)*.24;let s=Math.sin(yaw),c=Math.cos(yaw),st=Math.sin(tilt),ct=Math.cos(tilt);
+const aspect=w/h,viewWidth=Math.max(7.5,5.2*aspect);
+gl.viewport(0,0,w,h);gl.clearColor(.65,.69,.71,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
+gl.uniform3f(loc.uRight,c,s,0);gl.uniform3f(loc.uUp,-s*ct,c*ct,st);gl.uniform3f(loc.uDir,s*st,-c*st,ct);gl.uniform2f(loc.uScale,2/viewWidth,2*aspect/viewWidth);
+drawMesh(table,1);drawMesh(fish,0);
+if(Math.abs(yaw-targetYaw)+Math.abs(tilt-targetTilt)>.0005)request();
+}
+function request(){if(!raf)raf=requestAnimationFrame(render);}
+function mark(v){document.querySelectorAll("[data-view]").forEach(b=>{b.classList.toggle("active",b.dataset.view===v);b.setAttribute("aria-pressed",b.dataset.view===v?"true":"false");});}
+canvas.addEventListener("pointerdown",e=>{if(drag!==null)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener("pointermove",e=>{if(!drag||e.pointerId!==drag.id)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;targetYaw+=dx*.009;targetTilt=clamp(targetTilt-dy*.009,0,1.44);drag.x=e.clientX;drag.y=e.clientY;if(dx||dy)mark("");request();});
+function end(e){if(drag&&drag.id===e.pointerId)drag=null;}
+canvas.addEventListener("pointerup",end);canvas.addEventListener("pointercancel",end);canvas.addEventListener("lostpointercapture",end);
+document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{targetYaw=b.dataset.view==="top"?0:-.10;targetTilt=b.dataset.view==="top"?0:b.dataset.view==="side"?1.34:.40;mark(b.dataset.view);request();}));
+window.addEventListener("resize",request);new ResizeObserver(request).observe(canvas);mark("angled");request();
+</script></body></html>
